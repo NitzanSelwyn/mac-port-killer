@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>Mac Port Killer</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Mac Port Killer</h1>
+            <p class="subtitle">Monitor and manage network ports</p>
+        </header>
+
+        <div class="controls">
+            <div class="search-container">
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    placeholder="Search by port, process, or protocol..." 
+                    autocomplete="off"
+                />
+                <button id="clearSearch" class="clear-button" style="display: none;">✕</button>
+            </div>
+            <div class="filter-controls">
+                <select id="protocolFilter">
+                    <option value="">All Protocols</option>
+                    <option value="TCP">TCP</option>
+                    <option value="UDP">UDP</option>
+                </select>
+                <select id="stateFilter">
+                    <option value="">All States</option>
+                    <option value="LISTEN">LISTEN</option>
+                    <option value="ESTABLISHED">ESTABLISHED</option>
+                    <option value="TIME_WAIT">TIME_WAIT</option>
+                    <option value="CLOSE_WAIT">CLOSE_WAIT</option>
+                </select>
+                <button id="refreshButton" class="refresh-button">
+                    <span class="refresh-icon">↻</span> Refresh
+                </button>
+            </div>
+        </div>
+
+        <div id="stats" class="stats">
+            <span id="portCount">0 ports</span>
+            <span id="lastUpdate">Never updated</span>
+        </div>
+
+        <div class="table-container">
+            <table id="portsTable">
+                <thead>
+                    <tr>
+                        <th data-sort="port">Port</th>
+                        <th data-sort="process">Process</th>
+                        <th data-sort="pid">PID</th>
+                        <th data-sort="protocol">Protocol</th>
+                        <th>Local Address</th>
+                        <th>Remote Address</th>
+                        <th data-sort="state">State</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="portsTableBody">
+                    <tr>
+                        <td colspan="8" class="loading">Loading ports...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <div id="emptyState" class="empty-state" style="display: none;">
+            <p>No active ports found</p>
+            <button onclick="refreshPorts()">Refresh</button>
+        </div>
+    </div>
+
+    <div id="confirmDialog" class="dialog-overlay" style="display: none;">
+        <div class="dialog">
+            <h3>Confirm Process Termination</h3>
+            <p id="confirmMessage"></p>
+            <div class="dialog-actions">
+                <button id="cancelButton" class="button-secondary">Cancel</button>
+                <button id="confirmButton" class="button-danger">Terminate Process</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+    
+    <script src="main.js"></script>
+</body>
+</html>

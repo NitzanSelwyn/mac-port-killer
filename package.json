@@ -1,0 +1,17 @@
+{
+  "name": "mac-port-killer",
+  "version": "1.0.0",
+  "description": "A lightweight macOS system tray application for monitoring and managing network ports",
+  "author": "Mac Port Killer Contributors",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "test": "echo \"No tests specified\""
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.0.0"
+  }
+}
