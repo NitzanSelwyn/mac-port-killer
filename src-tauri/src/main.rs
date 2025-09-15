@@ -3,18 +3,19 @@
     windows_subsystem = "windows"
 )]
 
+mod audit;
 mod commands;
 mod config;
 mod port_monitor;
 mod process_manager;
 mod tray;
+mod validation;
 
 use commands::AppState;
-use std::sync::Arc;
-use tray::SystemTray;
+use tauri::Manager;
 
 fn main() {
-    env_logger::init();
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("debug")).init();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -25,20 +26,17 @@ fn main() {
             let app_state = AppState::new();
             app.manage(app_state);
 
-            // Initialize system tray with Arc for thread-safe sharing
-            let system_tray = Arc::new(SystemTray::new());
-            if let Err(e) = system_tray.init(app) {
-                log::error!("Failed to initialize system tray: {}", e);
-            }
-            app.manage(system_tray);
-
-            // Hide the main window on startup (we're a tray app)
+            // For now, skip the tray initialization to focus on getting the window working
+            // TODO: Fix tray icon loading issue
+            
+            // Show the main window on startup for testing
             if let Some(window) = app.get_webview_window("main") {
-                let _ = window.hide();
+                let _ = window.show();
+                let _ = window.center();
+                let _ = window.set_focus();
+                let _ = window.set_always_on_top(true);
+                let _ = window.unminimize();
             }
-
-            // Set up global keyboard shortcuts
-            setup_global_shortcuts(app)?;
 
             log::info!("Mac Port Killer initialized successfully");
             Ok(())
@@ -52,6 +50,9 @@ fn main() {
             commands::add_protected_process,
             commands::remove_protected_process,
             commands::search_ports,
+            commands::get_settings,
+            commands::save_settings,
+            commands::reset_settings,
         ])
         .on_window_event(|window, event| match event {
             tauri::WindowEvent::CloseRequested { api, .. } => {
@@ -65,24 +66,3 @@ fn main() {
         .expect("error while running tauri application");
 }
 
-fn setup_global_shortcuts(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
-    use tauri::Manager;
-    
-    // Register global shortcuts
-    let app_handle = app.handle();
-    
-    // Cmd+Shift+P - Show/Hide window
-    app_handle.global_shortcut().register("CmdOrCtrl+Shift+P", move || {
-        if let Some(window) = app_handle.get_webview_window("main") {
-            if window.is_visible().unwrap_or(false) {
-                let _ = window.hide();
-            } else {
-                let _ = window.show();
-                let _ = window.set_focus();
-                let _ = window.center();
-            }
-        }
-    })?;
-
-    Ok(())
-}

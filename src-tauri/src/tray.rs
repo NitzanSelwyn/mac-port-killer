@@ -3,9 +3,9 @@ use crate::port_monitor::PortInfo;
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
 use tauri::{
-    menu::{Menu, MenuBuilder, MenuEvent, MenuItem, PredefinedMenuItem, Submenu, MenuItemBuilder},
+    menu::{Menu, MenuBuilder, MenuEvent, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
-    App, AppHandle, Manager, Runtime, State, Wry,
+    App, AppHandle, Manager, State, Wry,
 };
 use tauri::async_runtime::spawn;
 use tokio::time::{sleep, Duration};
@@ -27,18 +27,18 @@ impl SystemTray {
         let tray_icon = self.create_tray_icon(app)?;
         *self.tray_icon.lock().unwrap() = Some(tray_icon);
         self.setup_event_handlers(app);
-        self.start_auto_refresh(app.handle());
+        self.start_auto_refresh(app.handle().clone());
         Ok(())
     }
 
     fn create_tray_icon(&self, app: &App) -> Result<TrayIcon> {
         let menu = self.create_initial_menu(app)?;
         
+        // Create a simple default icon
         let tray = TrayIconBuilder::new()
-            .icon(app.default_window_icon().unwrap().clone())
-            .menu(Some(menu))
+            .menu(&menu)
             .tooltip("Mac Port Killer - Monitor network ports")
-            .menu_on_left_click(false)
+            .show_menu_on_left_click(true)
             .build(app)?;
 
         Ok(tray)
@@ -70,22 +70,6 @@ impl SystemTray {
     pub fn update_menu_with_ports(&self, app: &AppHandle, ports: Vec<PortInfo>) -> Result<()> {
         let mut menu_builder = MenuBuilder::new(app);
 
-        // Group ports by state for better organization
-        let listening_ports: Vec<_> = ports.iter()
-            .filter(|p| p.state == "LISTEN")
-            .cloned()
-            .collect();
-        
-        let established_ports: Vec<_> = ports.iter()
-            .filter(|p| p.state == "ESTABLISHED")
-            .cloned()
-            .collect();
-        
-        let other_ports: Vec<_> = ports.iter()
-            .filter(|p| p.state != "LISTEN" && p.state != "ESTABLISHED")
-            .cloned()
-            .collect();
-
         // Add port counts header
         let header = MenuItem::with_id(
             app,
@@ -97,43 +81,103 @@ impl SystemTray {
         menu_builder = menu_builder.item(&header);
         menu_builder = menu_builder.separator();
 
-        // Add listening ports
+        // Group ports by state for better organization
+        let listening_ports: Vec<_> = ports.iter()
+            .filter(|p| p.state == "LISTEN")
+            .cloned()
+            .collect();
+        
+        let established_ports: Vec<_> = ports.iter()
+            .filter(|p| p.state == "ESTABLISHED")
+            .cloned()
+            .collect();
+
+        // Add listening ports section
         if !listening_ports.is_empty() {
-            let listening_items = self.create_port_menu_items(app, &listening_ports, "LISTENING")?;
-            let listening_submenu = Submenu::with_id_and_items(
+            let section_header = MenuItem::with_id(
                 app,
-                "listening",
-                &format!("Listening ({})", listening_ports.len()),
-                true,
-                &listening_items,
+                "listening_header",
+                &format!("--- LISTENING ({}) ---", listening_ports.len()),
+                false,
+                None::<&str>,
             )?;
-            menu_builder = menu_builder.item(&listening_submenu);
+            menu_builder = menu_builder.item(&section_header);
+
+            for (index, port) in listening_ports.iter().take(10).enumerate() {
+                let port_label = format!(
+                    ":{} - {} (PID: {})",
+                    port.port,
+                    port.process_name,
+                    port.pid
+                );
+
+                let item_id = format!("port_{}_{}", port.port, index);
+                let menu_item = MenuItem::with_id(
+                    app,
+                    &item_id,
+                    &port_label,
+                    !self.is_protected(&port.process_name),
+                    None::<&str>,
+                )?;
+                menu_builder = menu_builder.item(&menu_item);
+            }
+            
+            if listening_ports.len() > 10 {
+                let more_item = MenuItem::with_id(
+                    app,
+                    "listening_more",
+                    &format!("... and {} more", listening_ports.len() - 10),
+                    false,
+                    None::<&str>,
+                )?;
+                menu_builder = menu_builder.item(&more_item);
+            }
         }
 
-        // Add established connections
+        // Add established connections section
         if !established_ports.is_empty() {
-            let established_items = self.create_port_menu_items(app, &established_ports, "ESTABLISHED")?;
-            let established_submenu = Submenu::with_id_and_items(
+            if !listening_ports.is_empty() {
+                menu_builder = menu_builder.separator();
+            }
+            
+            let section_header = MenuItem::with_id(
                 app,
-                "established",
-                &format!("Established ({})", established_ports.len()),
-                true,
-                &established_items,
+                "established_header",
+                &format!("--- ESTABLISHED ({}) ---", established_ports.len()),
+                false,
+                None::<&str>,
             )?;
-            menu_builder = menu_builder.item(&established_submenu);
-        }
+            menu_builder = menu_builder.item(&section_header);
 
-        // Add other ports
-        if !other_ports.is_empty() {
-            let other_items = self.create_port_menu_items(app, &other_ports, "OTHER")?;
-            let other_submenu = Submenu::with_id_and_items(
-                app,
-                "other",
-                &format!("Other ({})", other_ports.len()),
-                true,
-                &other_items,
-            )?;
-            menu_builder = menu_builder.item(&other_submenu);
+            for (index, port) in established_ports.iter().take(5).enumerate() {
+                let port_label = format!(
+                    ":{} - {} (PID: {})",
+                    port.port,
+                    port.process_name,
+                    port.pid
+                );
+
+                let item_id = format!("port_{}_{}", port.port, 100 + index);
+                let menu_item = MenuItem::with_id(
+                    app,
+                    &item_id,
+                    &port_label,
+                    !self.is_protected(&port.process_name),
+                    None::<&str>,
+                )?;
+                menu_builder = menu_builder.item(&menu_item);
+            }
+            
+            if established_ports.len() > 5 {
+                let more_item = MenuItem::with_id(
+                    app,
+                    "established_more",
+                    &format!("... and {} more", established_ports.len() - 5),
+                    false,
+                    None::<&str>,
+                )?;
+                menu_builder = menu_builder.item(&more_item);
+            }
         }
 
         // Add static menu items
@@ -168,79 +212,6 @@ impl SystemTray {
         Ok(())
     }
 
-    fn create_port_menu_items(
-        &self,
-        app: &AppHandle,
-        ports: &[PortInfo],
-        category: &str,
-    ) -> Result<Vec<MenuItemBuilder<Wry>>> {
-        let mut items = Vec::new();
-
-        for (index, port) in ports.iter().take(15).enumerate() {
-            // Create port info submenu
-            let port_label = format!(
-                "{}: {} (PID: {})",
-                port.port,
-                port.process_name,
-                port.pid
-            );
-
-            let item_id = format!("{}_{}_{}_{}", category.to_lowercase(), port.protocol.to_lowercase(), port.port, index);
-            
-            // Create submenu items for each port
-            let mut port_items = Vec::new();
-            
-            // Port details
-            let details = MenuItem::with_id(
-                app,
-                &format!("{}_details", item_id),
-                &format!("Protocol: {} | State: {}", port.protocol, port.state),
-                false,
-                None::<&str>,
-            )?;
-            port_items.push(details);
-            
-            // Kill action (if not protected)
-            let kill_id = format!("kill_{}", port.port);
-            let kill_label = if self.is_protected(&port.process_name) {
-                "Protected Process"
-            } else {
-                "Kill Process"
-            };
-            let kill_item = MenuItem::with_id(
-                app,
-                &kill_id,
-                kill_label,
-                !self.is_protected(&port.process_name),
-                None::<&str>,
-            )?;
-            port_items.push(kill_item);
-
-            // Create submenu for the port
-            let port_submenu = Submenu::with_id_and_items(
-                app,
-                &item_id,
-                &port_label,
-                true,
-                &port_items,
-            )?;
-            
-            items.push(MenuItemBuilder::from(port_submenu));
-        }
-
-        if ports.len() > 15 {
-            let more_item = MenuItem::with_id(
-                app,
-                &format!("{}_more", category.to_lowercase()),
-                &format!("... and {} more", ports.len() - 15),
-                false,
-                None::<&str>,
-            )?;
-            items.push(MenuItemBuilder::from(more_item));
-        }
-
-        Ok(items)
-    }
 
     fn is_protected(&self, process_name: &str) -> bool {
         const PROTECTED: &[&str] = &[
@@ -251,15 +222,14 @@ impl SystemTray {
     }
 
     fn setup_event_handlers(&self, app: &App) {
-        let app_handle = app.handle().clone();
+        let _app_handle = app.handle().clone();
         
         app.on_menu_event(move |app, event| {
             handle_menu_event(app, event);
         });
 
-        let app_handle = app.handle().clone();
-        app.on_tray_icon_event(move |tray, event| {
-            handle_tray_event(&app_handle, tray, event);
+        app.on_tray_icon_event(move |app, event| {
+            handle_tray_event(app, event);
         });
     }
 
@@ -270,7 +240,7 @@ impl SystemTray {
             loop {
                 sleep(Duration::from_secs(5)).await;
                 
-                if let Ok(state) = app_handle.try_state::<AppState>() {
+                if let Some(state) = app_handle.try_state::<AppState>() {
                     match get_ports(State::from(state)).await {
                         Ok(ports) => {
                             if let Err(e) = tray.update_menu_with_ports(&app_handle, ports) {
@@ -320,19 +290,22 @@ fn handle_menu_event(app: &AppHandle, event: MenuEvent) {
             log::info!("About menu item clicked");
             show_about_dialog(app);
         }
-        id if id.starts_with("kill_") => {
-            if let Ok(port) = id.strip_prefix("kill_").unwrap().parse::<u16>() {
-                log::info!("Kill port {} menu item clicked", port);
-                kill_port_from_tray(app, port);
+        id => {
+            // Check if it's a port menu item (format: port_portnumber_index)
+            if id.starts_with("port_") {
+                let parts: Vec<&str> = id.split('_').collect();
+                if parts.len() >= 3 {
+                    if let Ok(port) = parts[1].parse::<u16>() {
+                        log::info!("Port {} menu item clicked", port);
+                        kill_port_from_tray(app, port);
+                    }
+                }
             }
-        }
-        _ => {
-            log::debug!("Unknown menu item clicked: {}", id);
         }
     }
 }
 
-fn handle_tray_event(app: &AppHandle, _tray: &TrayIcon, event: TrayIconEvent) {
+fn handle_tray_event(app: &AppHandle, event: TrayIconEvent) {
     match event {
         TrayIconEvent::Click {
             button,
@@ -341,6 +314,8 @@ fn handle_tray_event(app: &AppHandle, _tray: &TrayIcon, event: TrayIconEvent) {
         } => {
             if button == MouseButton::Left && button_state == MouseButtonState::Up {
                 log::info!("Tray icon left clicked");
+                // In Tauri 2.x, we can't manually show the menu, so we'll set it to show on left click
+                // and refresh the ports when clicked
                 refresh_ports_in_tray(app);
             } else if button == MouseButton::Right && button_state == MouseButtonState::Up {
                 log::debug!("Tray icon right clicked - menu will show");
@@ -360,12 +335,12 @@ fn refresh_ports_in_tray(app: &AppHandle) {
     let app_handle = app.clone();
     
     spawn(async move {
-        if let Ok(state) = app_handle.try_state::<AppState>() {
+        if let Some(state) = app_handle.try_state::<AppState>() {
             match get_ports(State::from(state)).await {
                 Ok(ports) => {
                     log::info!("Refreshed ports from tray: found {} ports", ports.len());
                     
-                    if let Ok(tray) = app_handle.try_state::<Arc<SystemTray>>() {
+                    if let Some(tray) = app_handle.try_state::<Arc<SystemTray>>() {
                         if let Err(e) = tray.update_menu_with_ports(&app_handle, ports) {
                             log::error!("Failed to update tray menu: {}", e);
                         }
@@ -383,7 +358,7 @@ fn kill_port_from_tray(app: &AppHandle, port: u16) {
     let app_handle = app.clone();
     
     spawn(async move {
-        if let Ok(state) = app_handle.try_state::<AppState>() {
+        if let Some(state) = app_handle.try_state::<AppState>() {
             match kill_port(port, false, State::from(state)).await {
                 Ok(result) => {
                     log::info!("Kill port {} result: {:?}", port, result);
@@ -403,19 +378,62 @@ fn kill_port_from_tray(app: &AppHandle, port: u16) {
 }
 
 fn show_main_window(app: &AppHandle) {
+    log::info!("Attempting to show main window");
     if let Some(window) = app.get_webview_window("main") {
-        let _ = window.show();
-        let _ = window.set_focus();
-        let _ = window.center();
+        log::info!("Found main window, showing it");
+        if let Err(e) = window.show() {
+            log::error!("Failed to show window: {}", e);
+        }
+        if let Err(e) = window.set_focus() {
+            log::error!("Failed to set focus: {}", e);
+        }
+        if let Err(e) = window.center() {
+            log::error!("Failed to center window: {}", e);
+        }
+        log::info!("Window should now be visible");
+    } else {
+        log::error!("Main window not found!");
     }
 }
 
-fn show_settings_window(_app: &AppHandle) {
-    // TODO: Implement settings window
-    log::info!("Settings window not yet implemented");
+fn show_settings_window(app: &AppHandle) {
+    use tauri::webview::WebviewWindowBuilder;
+    
+    // Check if settings window already exists
+    if let Some(window) = app.get_webview_window("settings") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    
+    // Create new settings window
+    let _window = WebviewWindowBuilder::new(app, "settings", tauri::WebviewUrl::App("settings.html".into()))
+        .title("Settings")
+        .inner_size(600.0, 700.0)
+        .resizable(true)
+        .minimizable(true)
+        .center()
+        .build()
+        .expect("Failed to create settings window");
 }
 
-fn show_about_dialog(_app: &AppHandle) {
-    // TODO: Implement about dialog
-    log::info!("About dialog not yet implemented");
+fn show_about_dialog(app: &AppHandle) {
+    use tauri::webview::WebviewWindowBuilder;
+    
+    // Check if about window already exists
+    if let Some(window) = app.get_webview_window("about") {
+        let _ = window.show();
+        let _ = window.set_focus();
+        return;
+    }
+    
+    // Create new about window
+    let _window = WebviewWindowBuilder::new(app, "about", tauri::WebviewUrl::App("about.html".into()))
+        .title("About Mac Port Killer")
+        .inner_size(500.0, 600.0)
+        .resizable(false)
+        .minimizable(false)
+        .center()
+        .build()
+        .expect("Failed to create about window");
 }

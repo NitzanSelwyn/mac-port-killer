@@ -230,6 +230,27 @@ pub async fn search_ports(
     Ok(filtered_ports)
 }
 
+#[tauri::command]
+pub async fn get_settings() -> Result<crate::config::AppConfig, String> {
+    crate::config::AppConfig::load()
+        .map_err(|e| format!("Failed to load settings: {}", e))
+}
+
+#[tauri::command]
+pub async fn save_settings(settings: crate::config::AppConfig) -> Result<bool, String> {
+    settings.save()
+        .map(|_| true)
+        .map_err(|e| format!("Failed to save settings: {}", e))
+}
+
+#[tauri::command]
+pub async fn reset_settings() -> Result<crate::config::AppConfig, String> {
+    let default_settings = crate::config::AppConfig::default();
+    default_settings.save()
+        .map(|_| default_settings)
+        .map_err(|e| format!("Failed to reset settings: {}", e))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

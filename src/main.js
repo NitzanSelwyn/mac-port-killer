@@ -71,7 +71,9 @@ async function refreshPorts() {
     }
     
     try {
+        console.log('Calling get_ports...');
         const newPorts = await invoke('get_ports');
+        console.log('Received ports:', newPorts.length, newPorts);
         
         // Detect new and removed ports for animations
         const oldPortNumbers = new Set(allPorts.map(p => p.port));
@@ -81,6 +83,7 @@ async function refreshPorts() {
         const removedPorts = allPorts.filter(p => !newPortNumbers.has(p.port));
         
         allPorts = newPorts;
+        console.log('Set allPorts to:', allPorts.length);
         filterPorts();
         updateStats();
         
@@ -105,6 +108,7 @@ function filterPorts() {
     const protocolFilter = document.getElementById('protocolFilter').value;
     const stateFilter = document.getElementById('stateFilter').value;
     
+    console.log('Filtering', allPorts.length, 'ports');
     filteredPorts = allPorts.filter(port => {
         const matchesSearch = !searchTerm || 
             port.port.toString().includes(searchTerm) ||
@@ -119,6 +123,7 @@ function filterPorts() {
         return matchesSearch && matchesProtocol && matchesState;
     });
     
+    console.log('Filtered to', filteredPorts.length, 'ports');
     sortPorts();
     renderTable();
 }
@@ -164,6 +169,7 @@ function sortPorts() {
 }
 
 function renderTable() {
+    console.log('Rendering table with', filteredPorts.length, 'ports');
     const tbody = document.getElementById('portsTableBody');
     const emptyState = document.getElementById('emptyState');
     const tableContainer = document.querySelector('.table-container');

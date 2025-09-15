@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>About Mac Port Killer</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        body {
+            background-color: var(--bg-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        
+        .about-container {
+            max-width: 500px;
+            padding: 40px;
+            text-align: center;
+            background-color: var(--bg-secondary);
+            border-radius: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        
+        .app-icon {
+            width: 128px;
+            height: 128px;
+            margin: 0 auto 20px;
+            background-color: var(--accent);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 64px;
+            color: white;
+        }
+        
+        .app-name {
+            font-size: 2em;
+            font-weight: 300;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+        }
+        
+        .app-version {
+            font-size: 1.2em;
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+        }
+        
+        .app-description {
+            margin-bottom: 30px;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+        
+        .info-section {
+            margin: 20px 0;
+            padding: 20px;
+            background-color: var(--bg-tertiary);
+            border-radius: 8px;
+            text-align: left;
+        }
+        
+        .info-section h3 {
+            margin: 0 0 12px 0;
+            color: var(--accent);
+            font-size: 1.1em;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 0.9em;
+        }
+        
+        .info-label {
+            color: var(--text-secondary);
+        }
+        
+        .info-value {
+            color: var(--text-primary);
+            font-family: 'Monaco', 'Consolas', monospace;
+        }
+        
+        .links {
+            margin-top: 30px;
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+        }
+        
+        .link-button {
+            padding: 8px 16px;
+            background-color: var(--bg-tertiary);
+            color: var(--accent);
+            text-decoration: none;
+            border-radius: 6px;
+            font-size: 0.9em;
+            transition: all 0.3s;
+            cursor: pointer;
+            border: 1px solid var(--border);
+        }
+        
+        .link-button:hover {
+            background-color: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        
+        .copyright {
+            margin-top: 30px;
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+        
+        .close-button {
+            margin-top: 20px;
+            padding: 10px 30px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        
+        .close-button:hover {
+            background-color: var(--accent-hover);
+        }
+    </style>
+</head>
+<body>
+    <div class="about-container">
+        <div class="app-icon">🔌</div>
+        
+        <h1 class="app-name">Mac Port Killer</h1>
+        <div class="app-version" id="version">Version 1.0.0</div>
+        
+        <p class="app-description">
+            A lightweight macOS system tray application for monitoring and managing network ports with ease.
+            Built with Tauri and Rust for optimal performance.
+        </p>
+        
+        <div class="info-section">
+            <h3>System Information</h3>
+            <div class="info-item">
+                <span class="info-label">Tauri Version:</span>
+                <span class="info-value" id="tauriVersion">Loading...</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">WebView Version:</span>
+                <span class="info-value" id="webviewVersion">Loading...</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Architecture:</span>
+                <span class="info-value" id="arch">Loading...</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">OS Version:</span>
+                <span class="info-value" id="osVersion">Loading...</span>
+            </div>
+        </div>
+        
+        <div class="links">
+            <a href="#" class="link-button" onclick="openGithub()">GitHub</a>
+            <a href="#" class="link-button" onclick="openIssues()">Report Issue</a>
+            <a href="#" class="link-button" onclick="openDocs()">Documentation</a>
+        </div>
+        
+        <p class="copyright">
+            © 2025 Mac Port Killer Contributors<br>
+            Licensed under the MIT License
+        </p>
+        
+        <button class="close-button" onclick="window.close()">Close</button>
+    </div>
+
+    <script>
+        const { invoke } = window.__TAURI__.tauri;
+        const { open } = window.__TAURI__.shell;
+        const { getTauriVersion, getVersion } = window.__TAURI__.app;
+        const { arch, platform, type: osType, version: osVersion } = window.__TAURI__.os;
+        
+        async function loadSystemInfo() {
+            try {
+                // Get app version
+                const appVersion = await getVersion();
+                document.getElementById('version').textContent = `Version ${appVersion}`;
+                
+                // Get Tauri version
+                const tauriVer = await getTauriVersion();
+                document.getElementById('tauriVersion').textContent = tauriVer;
+                
+                // Get OS info
+                const archInfo = await arch();
+                const osVer = await osVersion();
+                
+                document.getElementById('arch').textContent = archInfo;
+                document.getElementById('osVersion').textContent = `macOS ${osVer}`;
+                
+                // WebView version (approximation)
+                const userAgent = navigator.userAgent;
+                const webkitVersion = userAgent.match(/AppleWebKit\/(\d+\.?\d*)/);
+                if (webkitVersion) {
+                    document.getElementById('webviewVersion').textContent = `WebKit ${webkitVersion[1]}`;
+                }
+            } catch (error) {
+                console.error('Failed to load system info:', error);
+            }
+        }
+        
+        function openGithub() {
+            open('https://github.com/nitzanselwyn/mac-port-killer');
+        }
+        
+        function openIssues() {
+            open('https://github.com/nitzanselwyn/mac-port-killer/issues');
+        }
+        
+        function openDocs() {
+            open('https://github.com/nitzanselwyn/mac-port-killer/wiki');
+        }
+        
+        document.addEventListener('DOMContentLoaded', loadSystemInfo);
+    </script>
+</body>
+</html>

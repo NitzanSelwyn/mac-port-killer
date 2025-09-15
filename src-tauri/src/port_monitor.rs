@@ -5,7 +5,7 @@ use netstat2::{
 };
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use sysinfo::{Pid, ProcessExt, System, SystemExt};
+use sysinfo::{Pid, System};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct PortInfo {
@@ -52,31 +52,34 @@ impl PortMonitor {
     }
 
     pub fn refresh_system(&mut self) {
-        self.system.refresh_all();
+        self.system.refresh_processes();
     }
 
     pub fn get_active_ports(&mut self) -> Result<Vec<PortInfo>> {
+        log::debug!("Starting port scan...");
         self.refresh_system();
 
         let af_flags = AddressFamilyFlags::IPV4 | AddressFamilyFlags::IPV6;
         let proto_flags = ProtocolFlags::TCP | ProtocolFlags::UDP;
 
+        log::debug!("Getting socket information with flags: {:?}, {:?}", af_flags, proto_flags);
         let sockets = get_sockets_info(af_flags, proto_flags)
             .context("Failed to get socket information")?;
 
+        log::debug!("Found {} sockets from netstat2", sockets.len());
         let mut port_map: HashMap<u16, PortInfo> = HashMap::new();
 
         for socket in sockets {
             match socket.protocol_socket_info {
-                ProtocolSocketInfo::Tcp(tcp_info) => {
-                    if let Ok(port_info) = self.process_tcp_socket(&socket, &tcp_info) {
+                ProtocolSocketInfo::Tcp(ref tcp_info) => {
+                    if let Ok(port_info) = self.process_tcp_socket(&socket, tcp_info) {
                         if port_info.port > 0 {
                             port_map.insert(port_info.port, port_info);
                         }
                     }
                 }
-                ProtocolSocketInfo::Udp(udp_info) => {
-                    if let Ok(port_info) = self.process_udp_socket(&socket, &udp_info) {
+                ProtocolSocketInfo::Udp(ref udp_info) => {
+                    if let Ok(port_info) = self.process_udp_socket(&socket, udp_info) {
                         if port_info.port > 0 {
                             port_map.insert(port_info.port, port_info);
                         }
@@ -88,6 +91,7 @@ impl PortMonitor {
         let mut ports: Vec<PortInfo> = port_map.into_values().collect();
         ports.sort_by_key(|p| p.port);
 
+        log::debug!("Returning {} unique ports", ports.len());
         Ok(ports)
     }
 
@@ -156,7 +160,7 @@ impl PortMonitor {
 
     fn get_process_name(&self, pid: Option<u32>) -> String {
         if let Some(pid) = pid {
-            if let Some(process) = self.system.process(Pid::from(pid as usize)) {
+            if let Some(process) = self.system.process(Pid::from_u32(pid)) {
                 return process.name().to_string();
             }
         }
@@ -172,6 +176,7 @@ impl PortMonitor {
 pub fn get_active_ports_fallback() -> Result<Vec<PortInfo>> {
     use std::process::Command;
 
+    log::debug!("Using lsof fallback method");
     let output = Command::new("lsof")
         .args(&["-iTCP", "-iUDP", "-P", "-n", "+c", "0"])
         .output()
@@ -224,6 +229,7 @@ pub fn get_active_ports_fallback() -> Result<Vec<PortInfo>> {
     }
 
     ports.sort_by_key(|p| p.port);
+    log::debug!("lsof fallback found {} ports", ports.len());
     Ok(ports)
 }
 

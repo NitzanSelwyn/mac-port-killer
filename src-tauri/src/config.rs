@@ -2,7 +2,7 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
-use tauri::api::path::config_dir;
+use dirs::config_dir;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {

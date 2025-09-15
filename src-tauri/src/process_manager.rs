@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use sysinfo::{Pid, Process, ProcessExt, Signal, System, SystemExt};
+use sysinfo::{Pid, Signal, System};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProcessInfo {
@@ -65,7 +65,7 @@ impl ProcessManager {
     }
 
     pub fn refresh_system(&mut self) {
-        self.system.refresh_all();
+        self.system.refresh_processes();
     }
 
     pub fn is_process_protected(&self, process_name: &str) -> bool {
@@ -89,7 +89,7 @@ impl ProcessManager {
     pub fn validate_process_exists(&mut self, pid: u32) -> Result<ProcessInfo> {
         self.refresh_system();
         
-        let pid_obj = Pid::from(pid as usize);
+        let pid_obj = Pid::from_u32(pid);
         if let Some(process) = self.system.process(pid_obj) {
             let name = process.name().to_string();
             let is_protected = self.is_process_protected(&name);
@@ -118,7 +118,7 @@ impl ProcessManager {
             );
         }
 
-        let pid_obj = Pid::from(pid as usize);
+        let pid_obj = Pid::from_u32(pid);
         if let Some(process) = self.system.process(pid_obj) {
             let signal = if force {
                 Signal::Kill
@@ -126,30 +126,20 @@ impl ProcessManager {
                 Signal::Term
             };
 
-            match process.kill_with(signal) {
-                Some(true) => {
-                    log::info!(
-                        "Successfully sent {} signal to process '{}' (PID: {})",
-                        if force { "SIGKILL" } else { "SIGTERM" },
-                        process_info.name,
-                        pid
-                    );
-                    Ok(true)
-                }
-                Some(false) => {
-                    anyhow::bail!(
-                        "Failed to kill process '{}' (PID: {}). Permission denied or process already terminated.",
-                        process_info.name,
-                        pid
-                    );
-                }
-                None => {
-                    anyhow::bail!(
-                        "Kill operation not supported for process '{}' (PID: {}) on this platform",
-                        process_info.name,
-                        pid
-                    );
-                }
+            if process.kill_with(signal).unwrap_or(false) {
+                log::info!(
+                    "Successfully sent {} signal to process '{}' (PID: {})",
+                    if force { "SIGKILL" } else { "SIGTERM" },
+                    process_info.name,
+                    pid
+                );
+                Ok(true)
+            } else {
+                anyhow::bail!(
+                    "Failed to kill process '{}' (PID: {}). Permission denied or process already terminated.",
+                    process_info.name,
+                    pid
+                );
             }
         } else {
             anyhow::bail!("Process with PID {} no longer exists", pid);
@@ -169,17 +159,17 @@ impl ProcessManager {
             .processes()
             .iter()
             .filter(|(_, process)| process.name() == name)
-            .map(|(&pid, _)| pid)
+            .map(|(pid, _)| pid.as_u32())
             .collect();
 
         if processes.is_empty() {
             anyhow::bail!("No processes found with name '{}'", name);
         }
 
-        for pid in processes {
-            let pid_u32 = pid.as_u32();
+        for pid_u32 in processes {
             match self.kill_process_by_pid(pid_u32, force) {
                 Ok(true) => killed_pids.push(pid_u32),
+                Ok(false) => log::warn!("Failed to kill process {} (PID: {})", name, pid_u32),
                 Err(e) => log::warn!("Failed to kill process {} (PID: {}): {}", name, pid_u32, e),
             }
         }
@@ -197,7 +187,7 @@ impl ProcessManager {
         self.system
             .processes()
             .iter()
-            .map(|(&pid, process)| {
+            .map(|(pid, process)| {
                 let name = process.name().to_string();
                 ProcessInfo {
                     pid: pid.as_u32(),

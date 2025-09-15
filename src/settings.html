@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mac Port Killer - Settings</title>
+    <link rel="stylesheet" href="styles.css">
+    <style>
+        .settings-container {
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        
+        .settings-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: var(--bg-secondary);
+            border-radius: 12px;
+        }
+        
+        .settings-section h2 {
+            margin-bottom: 20px;
+            color: var(--accent);
+            font-size: 1.3em;
+            font-weight: 500;
+        }
+        
+        .setting-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        
+        .setting-item:last-child {
+            border-bottom: none;
+            margin-bottom: 0;
+        }
+        
+        .setting-label {
+            flex: 1;
+        }
+        
+        .setting-label h3 {
+            margin: 0 0 4px 0;
+            font-size: 1em;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+        
+        .setting-label p {
+            margin: 0;
+            font-size: 0.85em;
+            color: var(--text-secondary);
+        }
+        
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: var(--bg-tertiary);
+            transition: .3s;
+            border-radius: 28px;
+        }
+        
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 20px;
+            width: 20px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .3s;
+            border-radius: 50%;
+        }
+        
+        input:checked + .slider {
+            background-color: var(--accent);
+        }
+        
+        input:checked + .slider:before {
+            transform: translateX(22px);
+        }
+        
+        .number-input {
+            width: 80px;
+            padding: 8px 12px;
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+            font-size: 14px;
+            text-align: right;
+        }
+        
+        .protected-list {
+            margin-top: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: var(--bg-tertiary);
+            border-radius: 8px;
+            padding: 12px;
+        }
+        
+        .protected-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+            margin-bottom: 4px;
+            background-color: var(--bg-secondary);
+            border-radius: 4px;
+        }
+        
+        .remove-protected {
+            background: none;
+            border: none;
+            color: var(--danger);
+            cursor: pointer;
+            padding: 4px 8px;
+            font-size: 12px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        
+        .remove-protected:hover {
+            background-color: var(--danger);
+            color: white;
+        }
+        
+        .add-protected {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+        }
+        
+        .add-protected input {
+            flex: 1;
+            padding: 8px 12px;
+            background-color: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            color: var(--text-primary);
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+            margin-top: 30px;
+        }
+        
+        .button-primary {
+            padding: 10px 20px;
+            background-color: var(--accent);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+        
+        .button-primary:hover {
+            background-color: var(--accent-hover);
+        }
+    </style>
+</head>
+<body>
+    <div class="settings-container">
+        <header>
+            <h1>Settings</h1>
+            <p class="subtitle">Configure Mac Port Killer preferences</p>
+        </header>
+
+        <div class="settings-section">
+            <h2>General</h2>
+            
+            <div class="setting-item">
+                <div class="setting-label">
+                    <h3>Start at Login</h3>
+                    <p>Automatically launch Mac Port Killer when you log in</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="startAtLogin">
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-label">
+                    <h3>Show Notifications</h3>
+                    <p>Display notifications for port changes and actions</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="showNotifications" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-label">
+                    <h3>Auto-hide Window</h3>
+                    <p>Hide the main window when clicking close</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="autoHideWindow" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2>Performance</h2>
+            
+            <div class="setting-item">
+                <div class="setting-label">
+                    <h3>Refresh Interval</h3>
+                    <p>How often to update port information (seconds)</p>
+                </div>
+                <input type="number" class="number-input" id="refreshInterval" min="1" max="60" value="5">
+            </div>
+            
+            <div class="setting-item">
+                <div class="setting-label">
+                    <h3>Show Port Count in Tray</h3>
+                    <p>Display the number of active ports in the menu bar</p>
+                </div>
+                <label class="switch">
+                    <input type="checkbox" id="showPortCount" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <h2>Protected Processes</h2>
+            <p style="margin-bottom: 16px; color: var(--text-secondary); font-size: 0.9em;">
+                These processes cannot be killed without force confirmation
+            </p>
+            
+            <div class="protected-list" id="protectedList">
+                <!-- Protected processes will be populated here -->
+            </div>
+            
+            <div class="add-protected">
+                <input type="text" id="newProtectedProcess" placeholder="Add process name...">
+                <button class="button-primary" onclick="addProtectedProcess()">Add</button>
+            </div>
+        </div>
+
+        <div class="button-group">
+            <button class="button-secondary" onclick="resetSettings()">Reset to Defaults</button>
+            <button class="button-secondary" onclick="window.close()">Cancel</button>
+            <button class="button-primary" onclick="saveSettings()">Save Changes</button>
+        </div>
+    </div>
+
+    <div id="toastContainer" class="toast-container"></div>
+
+    <script src="settings.js"></script>
+</body>
+</html>
